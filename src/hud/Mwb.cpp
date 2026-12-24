@@ -105,7 +105,8 @@ struct Wheel final : fusionui::Client {
     bool registered{}, toggle{}, pointer{};
     std::atomic_bool lostFocus{};
     float lastX{}, lastY{};
-    Clock::time_point drawn{};`r`n    std::uint32_t translationGeneration{};
+    Clock::time_point drawn{};
+    std::uint32_t translationGeneration{};
 
     void OnFocusChanged(bool focused) override {
         if (!focused) lostFocus = true;
@@ -215,7 +216,8 @@ bool Open(const mwbui::Choice* choices, std::uint32_t n, bool toggle) {
     wheel.toggle = toggle;
     wheel.pointer = false;
     wheel.action = 0;
-    wheel.drawn = Clock::now();`r`n    wheel.translationGeneration = fusionframework::translations::Generation();
+    wheel.drawn = Clock::now();
+    wheel.translationGeneration = fusionframework::translations::Generation();
     return true;
 }
 
@@ -301,4 +303,5 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
+
 
