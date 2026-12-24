@@ -7,7 +7,7 @@
 #include "inspect/core/Card.h"
 #include "fusionframework/Translations.h"
 #include "fusionui/Icons.h"
-#include "fusionui/fo76/Theme.h"
+#include "fusionui/fo76/Theme.h"`r`n#include "styles/fo76/HudDraw.h"
 #include "hud/MwbCounts.h"
 #include "hud/ItemIcons.h"
 #include "hud/Settings.h"
@@ -151,7 +151,8 @@ struct Wheel final : fusionui::Client {
         if (ImGui::IsMouseClicked(0) || key(ImGuiKey_Space) || key(ImGuiKey_Enter) || key(ImGuiKey_GamepadFaceDown)) action = 1;
 
         fusionui::icons::Load(frame.d3d);
-        namespace fo4 = fusionui::fo4;`r`n        namespace draw = fusionui::fo76::hud::draw;
+        namespace fo4 = fusionui::fo4;
+        namespace draw = fusionui::fo76::hud::draw;
         namespace theme = fusionui::fo76::theme;
         fusionui::fo76::wheel::Model model;
         model.state.selected = selected;
@@ -292,6 +293,7 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
+
 
 
 
