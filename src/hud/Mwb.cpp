@@ -2,13 +2,12 @@
 #include "hud/Mwb.h"
 #include "hud/FusionHost.h"
 #include "hud/ItemTint.h"
-#include "styles/fo76/Wheel.h"
+#include "fusionui/fo76/WheelArt.h"
 #include "styles/Controls.h"
 #include "inspect/core/Card.h"
 #include "fusionframework/Translations.h"
 #include "fusionui/Icons.h"
 #include "fusionui/fo76/Theme.h"
-#include "styles/fo76/HudDraw.h"
 #include "hud/MwbCounts.h"
 #include "hud/ItemIcons.h"
 #include "hud/Settings.h"
@@ -16,7 +15,7 @@
 #include "fusionhud/Hud.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/fo4/Hud.h"
-
+#include "fusionui/screens/DynamicWheel.h"
 
 #include <chrono>
 #include <mutex>
@@ -24,17 +23,8 @@
 namespace fusionhud::mwb {
 namespace {
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;namespace radial {
-    constexpr float tau = 6.283185307179586F;
-    int Sector(float x, float y, float dead, int count) {
-        if (std::hypot(x, y) < dead || count < 1) return -1;
-        auto a = std::atan2(-y, x) + tau * 0.25F;
-        if (a < 0) a += tau;
-        return static_cast<int>(std::floor(a / tau * count + 0.5F)) % count;
-    }
-    int Step(int selected, int delta, int count) { return count > 0 ? (selected + delta + count) % count : -1; }
-}
-
+using Clock = std::chrono::steady_clock;
+namespace radial = fusionui::screens::radial;
 using i18n::Text;
 
 struct Status {
@@ -152,34 +142,51 @@ struct Wheel final : fusionui::Client {
         if (ImGui::IsMouseClicked(0) || key(ImGuiKey_Space) || key(ImGuiKey_Enter) || key(ImGuiKey_GamepadFaceDown)) action = 1;
 
         fusionui::icons::Load(frame.d3d);
-        namespace fo4 = fusionui::fo4;
+        namespace art = fusionui::fo76::wheel::art;
         namespace draw = fusionui::fo76::hud::draw;
+        namespace fo4 = fusionui::fo4;
         namespace theme = fusionui::fo76::theme;
-        fusionui::fo76::wheel::Model model;
-        model.state.selected = selected;
-        model.state.openAge = age;
-        model.tab = Text("$FusionHUD_MwbAmmoSwitch", "Ammo Switch");
-        model.listTitle.clear();
-        model.noItems.clear();
-        const auto palette = fusionui::screens::wheel::Palette{};
-        model.palette.ink = theme::Hud(palette.ink);
-        model.palette.accent = theme::Hud(palette.accent);
-        for (int i = 0; i < count && i < fusionui::core::wheel::kSlots; ++i) {
-            model.slots[static_cast<std::size_t>(i)] = items[i].slot;
-            model.slots[static_cast<std::size_t>(i)].count = std::stoi(items[i].count);
-            model.slots[static_cast<std::size_t>(i)].equipped = i == selected;
-        }
-        model.state.ages.fill(age);
+        const fusionui::screens::wheel::Palette palette;
+        const auto ink = theme::Hud(palette.ink), accent = theme::Hud(palette.accent);
+        const fusionui::screens::wheel::Palette colors{ink, accent};
         fo4::hud::Begin("##MWB-ammunition", fo4::kFo76Stage);
-        fusionui::fo76::wheel::Draw(model, 1.0F);
+        art::Disk(1.F);
+        age += frame.deltaSeconds;
+        const float alpha = art::RingAlpha(age);
+        const float half = radial::tau / (2.F * count);
+        const float h0 = half - std::min(half * .15F, radial::tau / 24 - art::kHalfIn);
+        const float h1 = half - std::min(half * .1F, radial::tau / 24 - art::kHalfOut);
+        for (int i = 0; i < count; ++i) {
+            auto& item = items[i];
+            const bool hot = selected == i;
+            item.age = selected != previous && (hot || previous == i) ? 0.F : item.age + frame.deltaSeconds;
+            const float theta = radial::Angle(i, count);
+            if (item.slot.equipped)
+                fo4::Canvas()->AddCircleFilled(art::Polar(art::kWedgeOut + 10.F, theta), fo4::Px(3.5F), accent, 16);
+            const float box = std::min(art::kIconBox, art::kIconR * half * 1.4F);
+            art::FavoriteSlot(item.slot, theta, hot, item.age, colors, alpha, h0, h1, box);
+        }
+        previous = selected;
         const auto& item = items[selected];
-        const auto ink = model.palette.ink, accent = model.palette.accent;
+        fo4::Canvas()->AddCircleFilled(fo4::Stage(art::kDiscX, art::kDiscY), fo4::Px(art::kDiscR), art::Alpha(art::Backer(), .5F), 96);
+        art::CenterArt(item.slot, colors, alpha);
+        draw::Box(885.9F, 625.6F, 1037.3F, 648.6F, art::Alpha(art::Backer(), .3F * alpha));
+        draw::FilteredCaps(fusionui::fo76::kTextShadow, 892.4F, 633.5F, 9.5F,
+                           Text("$FusionHUD_MwbQuantity", "Quantity"), ink, alpha);
+        draw::FilteredCaps(fusionui::fo76::kTextShadow, 1030.F, 631.F, 12.F, item.count, accent, alpha, true, fo4::Align::Right);
+        const float title = 32.7F * std::min(1.F, 900.F / std::max(1.F, draw::CapsWidth(32.7F, item.slot.name, true)));
+        draw::Caps(960, 836, title, item.slot.name, accent, true, fo4::Align::Center, 0, draw::kDrop);
         draw::Caps(960, 885, 18.5F, item.damage, ink, true, fo4::Align::Center, 0, draw::kDrop);
+        auto* canvas = fo4::Canvas();
+        const int first = canvas->VtxBuffer.Size;
         fusionui::fo76::CornerPlate(Text("$FusionHUD_MwbAmmoSwitch", "Ammo Switch"));
+        for (int i = first; i < canvas->VtxBuffer.Size; ++i)
+            canvas->VtxBuffer[i].col = art::Alpha(canvas->VtxBuffer[i].col, alpha);
         const auto select = toggle ? Text("$FusionHUD_MwbConfirm", "Select") : Text("$FusionHUD_MwbRelease", "Release to select");
         const auto cancel = Text("$FusionHUD_MwbCancel", "Cancel");
         const fo4::Hint hints[]{{FUSIONUI_PAD_A, "Space", select.c_str()}, {FUSIONUI_PAD_B, "Tab", cancel.c_str()}};
-        fusionui::styles::controls::ScreenHints(hints, ink, false);        fo4::hud::End();
+        fusionui::styles::controls::ScreenHints(hints, ink, false);
+        fo4::hud::End();
     }
 } wheel;
 
@@ -294,9 +301,3 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
-
-
-
-
-
-
