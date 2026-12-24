@@ -65,7 +65,7 @@ void Magazine(int level, int kind, float x, float y, bool counter) {
 
 struct Item {
     fusionui::screens::wheel::Slot slot;
-    std::string count, damage;
+    std::string count, damage, rawName, rawDamage;
     float age = 10.F;
 };
 
@@ -105,7 +105,7 @@ struct Wheel final : fusionui::Client {
     bool registered{}, toggle{}, pointer{};
     std::atomic_bool lostFocus{};
     float lastX{}, lastY{};
-    Clock::time_point drawn{};
+    Clock::time_point drawn{};`r`n    std::uint32_t translationGeneration{};
 
     void OnFocusChanged(bool focused) override {
         if (!focused) lostFocus = true;
@@ -202,7 +202,7 @@ bool Open(const mwbui::Choice* choices, std::uint32_t n, bool toggle) {
         const auto tint = itemtint::Colored() ? itemtint::OfGlyph(itemtint::GlyphOf(ammo)) : 0;
         auto art = itemicons::OrStandIn(itemicons::StackRuns(*ammo, nullptr), c.form);
         Item item{{.name = c.name, .icon = "item.type.ammo", .runs = std::move(art), .tint = tint, .equipped = c.current},
-                  std::to_string(c.count), Damage(c.damage)};
+                  std::to_string(c.count), Damage(c.damage), c.name, c.damage};
         items.push_back(std::move(item));
     }
     wheel.lostFocus = false;
@@ -215,7 +215,7 @@ bool Open(const mwbui::Choice* choices, std::uint32_t n, bool toggle) {
     wheel.toggle = toggle;
     wheel.pointer = false;
     wheel.action = 0;
-    wheel.drawn = Clock::now();
+    wheel.drawn = Clock::now();`r`n    wheel.translationGeneration = fusionframework::translations::Generation();
     return true;
 }
 
@@ -301,3 +301,4 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
+
