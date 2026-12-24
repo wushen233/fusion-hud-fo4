@@ -107,6 +107,8 @@ struct Wheel final : fusionui::Client {
     float lastX{}, lastY{};
     Clock::time_point drawn{};
     std::uint32_t translationGeneration{};
+    using RefreshFn = bool (*)();
+    RefreshFn refreshSource{};
 
     void OnFocusChanged(bool focused) override {
         if (!focused) lostFocus = true;
@@ -115,6 +117,8 @@ struct Wheel final : fusionui::Client {
     void OnContextCreated(const fusionui::FrameContext&) override { fusionui::fo4::InitContext(); }
 
     void Draw(const fusionui::FrameContext& frame) override {
+        const auto generation = fusionframework::translations::Generation();
+        if (generation != translationGeneration && refreshSource) refreshSource();
         std::scoped_lock guard(lock);
         const int count = static_cast<int>(items.size());
         if (count < 2 || action || !frame.focused || lostFocus) return;
@@ -238,16 +242,36 @@ int Close(bool confirm) {
     fusionui::Close(wheel);
     return selected;
 }
+
+bool Update(const mwbui::Choice* choices, std::uint32_t n) {
+    if (!choices || n < 2 || !fusionui::IsOpen(wheel)) return false;
+    std::vector<Item> items;
+    items.reserve(n);
+    for (std::uint32_t i = 0; i < n; ++i) {
+        const auto& c = choices[i];
+        auto* ammo = RE::TESForm::GetFormByID<RE::TESAmmo>(c.form);
+        if (!ammo) return false;
+        const auto tint = itemtint::Colored() ? itemtint::OfGlyph(itemtint::GlyphOf(ammo)) : 0;
+        auto art = itemicons::OrStandIn(itemicons::StackRuns(*ammo, nullptr), c.form);
+        items.push_back({{.name = c.name, .icon = "item.type.ammo", .runs = std::move(art), .tint = tint, .equipped = c.current},
+                         std::to_string(c.count), Damage(c.damage), c.name, c.damage});
+    }
+    std::scoped_lock guard(wheel.lock);
+    wheel.items = std::move(items);
+    wheel.translationGeneration = fusionframework::translations::Generation();
+    return true;
+}
 }
 
 void Install() {
     auto* module = GetModuleHandleW(L"MWB.dll");
     if (!module) return;
-    const auto bind = reinterpret_cast<mwbui::Bind>(GetProcAddress(module, "MWB_BindFusionHUD_v1"));
+    const auto bind = reinterpret_cast<mwbui::BindV2>(GetProcAddress(module, "MWB_BindFusionHUD_v2"));
     if (!bind) return;
     wheel.registered = fusionui::Register(wheel, {.name = "FusionHUD.MWB", .modal = true, .pausesGame = false, .padPointer = false});
-    static const mwbui::HostV1 host{sizeof(mwbui::HostV1), Active, Weapon, Magazine, Open, Poll, Close};
-    spdlog::info("MWB integration v1: bound={}, wheel={}", bind(&host), wheel.registered);
+    wheel.refreshSource = reinterpret_cast<Wheel::RefreshFn>(GetProcAddress(module, "MWB_RefreshFusionHUD_v2"));
+    static const mwbui::HostV2 host{sizeof(mwbui::HostV2), Active, Weapon, Magazine, Open, Poll, Close, Update};
+    spdlog::info("MWB integration v2: bound={}, wheel={}, refresh={}", bind(&host), wheel.registered, wheel.refreshSource != nullptr);
 }
 
 void SampleMode(bool automatic, bool hold, float seconds) {
