@@ -7,7 +7,8 @@
 #include "inspect/core/Card.h"
 #include "fusionframework/Translations.h"
 #include "fusionui/Icons.h"
-#include "fusionui/fo76/Theme.h"`r`n#include "styles/fo76/HudDraw.h"
+#include "fusionui/fo76/Theme.h"
+#include "styles/fo76/HudDraw.h"
 #include "hud/MwbCounts.h"
 #include "hud/ItemIcons.h"
 #include "hud/Settings.h"
@@ -293,6 +294,7 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
+
 
 
 
