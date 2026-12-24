@@ -15,7 +15,7 @@
 #include "fusionhud/Hud.h"
 #include "fusionui/FusionUI.h"
 #include "fusionui/fo4/Hud.h"
-#include "fusionui/screens/DynamicWheel.h"
+
 
 #include <chrono>
 #include <mutex>
@@ -23,7 +23,16 @@
 namespace fusionhud::mwb {
 namespace {
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock;namespace radial {
+    constexpr float tau = 6.283185307179586F;
+    int Sector(float x, float y, float dead, int count) {
+        if (std::hypot(x, y) < dead || count < 1) return -1;
+        auto a = std::atan2(-y, x) + tau * 0.25F;
+        if (a < 0) a += tau;
+        return static_cast<int>(std::floor(a / tau * count + 0.5F)) % count;
+    }
+    int Step(int selected, int delta, int count) { return count > 0 ? (selected + delta + count) % count : -1; }
+}
 namespace radial = fusionui::screens::radial;
 using i18n::Text;
 
@@ -283,5 +292,6 @@ void DrawCheck(unsigned color) {
     if (view.level == 5) Label(draw, {x, y-45*scale}, "+1", 15*scale, 40*scale, ink);
 }
 }
+
 
 
